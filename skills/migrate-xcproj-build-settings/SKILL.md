@@ -110,5 +110,5 @@ Then round-trip, `verify` and commit as for a target.
 
 ## Done
 
-When no `build-settings` block is left, the migration is complete.
-`build-settings-police check` doesn't read `project.xcproj` yet, so confirm with `grep -c '"build-settings"' project.xcproj` reporting 0.
+When no `build-settings` block is left, the migration is complete: `build-settings-police check <project>` reports no inline settings and exits 0.
+Run it in CI or a build phase to keep them out; it fails naming the target, configuration and key as soon as someone changes a setting in Xcode's editor.
