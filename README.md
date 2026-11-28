@@ -19,19 +19,16 @@ A small tool to extract builds settings from Xcode projects into hierarchical `x
       author and maintainers can verify the Xcode-26 behavior without
       our environment.** Recommended shape:
 
-      1. Public reference: `wordpress-mobile/woocommerce-ios @ trunk`
-         (or whichever SHA is current at comment time). Its
-         `WooCommerce/WooCommerce.xcodeproj` is a real Xcode 26 project
-         using file-sync groups in production and is publicly
-         accessible.
+      1. Fixture: a small standalone Xcode 26 project using file-sync
+         groups with two or more exceptions.
       2. Reproduction script: a self-contained shell snippet that
-         (a) clones woocommerce-ios at a pinned SHA,
+         (a) checks out the fixture at a pinned SHA,
          (b) runs a tiny Swift program that opens the project via
          XcodeProj and calls `writePBXProj`,
          (c) `git diff`s the result,
          (d) opens the project in Xcode (manual, one-line instruction —
          cannot be automated) and adds a single empty Swift file under
-         `WooCommerce/Classes/` to trigger Xcode's normalization,
+         a synchronized folder to trigger Xcode's normalization,
          (e) `git diff`s again to show Xcode collapses everything to
          one-liner.
       3. Attached evidence: the two diffs side-by-side, demonstrating
@@ -40,14 +37,10 @@ A small tool to extract builds settings from Xcode projects into hierarchical `x
       4. Suggested fix: keep the override, change to `false`. (Or, if
          Xcode 16 and Xcode 26 disagree, document the version split.)
 
-      A small standalone fixture project demonstrating the same
-      behavior would be cleaner than depending on wcios — worth
-      preparing one if the wcios reference proves controversial.
-
 - [ ] **Multi-configuration extract.** `extract` currently takes a
       single `--target`/`--configuration` pair. Real targets typically
       have parallel `Debug`, `Release`, and project-specific variants
-      (e.g. wcios's `Release-Alpha`) with overlapping but distinct
+      (e.g. a `Release-Alpha`) with overlapping but distinct
       inline settings. Options to consider, roughly in order of effort:
 
       - `--configuration <Name>` repeatable, one xcconfig file per
