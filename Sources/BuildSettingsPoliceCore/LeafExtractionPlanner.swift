@@ -95,8 +95,8 @@ public struct LeafExtractionPlanner: Sendable {
 }
 
 func relativePath(from base: URL, to target: URL) -> String {
-    let baseComponents = base.standardizedFileURL.pathComponents
-    let targetComponents = target.standardizedFileURL.pathComponents
+    let baseComponents = canonicalComponents(of: base)
+    let targetComponents = canonicalComponents(of: target)
 
     var commonPrefix = 0
     while commonPrefix < baseComponents.count
@@ -110,4 +110,16 @@ func relativePath(from base: URL, to target: URL) -> String {
     let downComponents = Array(targetComponents.suffix(from: commonPrefix))
     let parts = Array(repeating: "..", count: upLevels) + downComponents
     return parts.joined(separator: "/")
+}
+
+/// Foundation resolves symlinks such as `/private/tmp` → `/tmp` only for paths that exist,
+/// so resolve through the deepest existing ancestor and re-append the rest.
+private func canonicalComponents(of url: URL) -> [String] {
+    var existing = url.standardizedFileURL
+    var missing: [String] = []
+    while FileManager.default.fileExists(atPath: existing.path) == false, existing.pathComponents.count > 1 {
+        missing.insert(existing.lastPathComponent, at: 0)
+        existing.deleteLastPathComponent()
+    }
+    return existing.resolvingSymlinksInPath().pathComponents + missing
 }

@@ -32,6 +32,22 @@ struct LeafExtractionPlannerTests {
         #expect(plan.xcconfigContents.contains("PRODUCT_NAME = App\n"))
     }
 
+    @Test func projectUnderPrivateSymlinkGetsPathRelativeToProject() throws {
+        let fixture = try FixtureProject.make(targetDebugBaseConfigPath: nil)
+        defer { fixture.cleanup() }
+        let resolved = URL(fileURLWithPath: fixture.projectPath).resolvingSymlinksInPath().path
+        let privatePath = resolved.hasPrefix("/private/") ? resolved : "/private" + resolved
+
+        let plan = try LeafExtractionPlanner().plan(
+            projectPath: privatePath,
+            targetName: "App",
+            configurationName: "Debug",
+            outputDirectory: "Config"
+        )
+
+        #expect(plan.xcconfigPathInProject == "Config/App-Debug.xcconfig")
+    }
+
     @Test func errorsWhenTargetNameUnknown() throws {
         let fixture = try FixtureProject.make(targetDebugBaseConfigPath: nil)
         defer { fixture.cleanup() }
