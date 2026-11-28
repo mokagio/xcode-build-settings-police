@@ -3,6 +3,57 @@ import Testing
 @testable import XCConfigKit
 
 struct XCConfigSerializerTests {
+    @Test func groupsConfigurationConditionedSettingsAfterSharedOnesInGivenOrder() {
+        let file = XCConfigFile(settings: [
+            "VALIDATE_PRODUCT[config=Release]": .string("YES"),
+            "PRODUCT_NAME": .string("App"),
+            "GCC_OPTIMIZATION_LEVEL[config=Debug]": .string("0"),
+            "EXCLUDED_ARCHS[sdk=iphonesimulator*]": .string("x86_64"),
+            "CODE_SIGN_IDENTITY[config=Debug][sdk=iphoneos*]": .string("iPhone Developer"),
+            "OTHER_SWIFT_FLAGS[config=Beta]": .string("-DBETA"),
+        ])
+
+        let output = XCConfigSerializer().serialize(file, configurationOrder: ["Debug", "Beta", "Release"])
+
+        #expect(output == """
+        EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64
+        PRODUCT_NAME = App
+
+        // Debug
+        CODE_SIGN_IDENTITY[config=Debug][sdk=iphoneos*] = iPhone Developer
+        GCC_OPTIMIZATION_LEVEL[config=Debug] = 0
+
+        // Beta
+        OTHER_SWIFT_FLAGS[config=Beta] = -DBETA
+
+        // Release
+        VALIDATE_PRODUCT[config=Release] = YES
+
+        """)
+    }
+
+    @Test func configurationsMissingFromTheOrderFollowAlphabetically() {
+        let file = XCConfigFile(settings: [
+            "A[config=Zeta]": .string("1"),
+            "B[config=Alpha]": .string("2"),
+            "C[config=Debug]": .string("3"),
+        ])
+
+        let output = XCConfigSerializer().serialize(file, configurationOrder: ["Debug"])
+
+        #expect(output == """
+        // Debug
+        C[config=Debug] = 3
+
+        // Alpha
+        B[config=Alpha] = 2
+
+        // Zeta
+        A[config=Zeta] = 1
+
+        """)
+    }
+
     @Test func rendersSingleStringSetting() {
         let file = XCConfigFile(settings: ["SWIFT_VERSION": .string("5.10")])
 
