@@ -9,6 +9,23 @@ description: Move every inline build setting of an Xcode 27 JSON-format project 
 `build-settings-police` still does the parts that must be exact: rendering the xcconfigs, and proving nothing changed.
 Never hand-write xcconfig files, and never skip `verify`.
 
+## Before anything else: find police
+
+Resolve the command once and use it for every step below:
+
+1. A copy the project pins, such as `swift run --package-path <BuildTools package> build-settings-police`; look for the dependency in the project's tool packages first.
+2. Otherwise, `build-settings-police` on `PATH`.
+
+Run `<command> serialize --help` and `<command> verify --help`.
+If neither source exists or either subcommand is missing, stop before touching the project, and suggest to the user one of:
+
+- Pin it in the project's tool package, next to linters, so everyone gets the same version:
+  `.package(url: "https://github.com/mokagio/xcode-build-settings-police", revision: "<sha>")`.
+- Build it once locally: clone that repository and run `swift build -c release`, then put `.build/release/build-settings-police` on `PATH`.
+
+Continue only once the user has it in place and both help commands succeed.
+The steps below write it as `build-settings-police`; substitute the command you resolved.
+
 ## Layout
 
 Each target gets three files, or one plus one per configuration:
@@ -27,10 +44,9 @@ An xcconfig inside one is copied into the target's product, and `verify` can't s
 
 ## Setup, once per project
 
-1. Build the tool: `swift build -c release` in the build-settings-police checkout.
-2. List the configurations: `xcodebuild -list -json -project <project>`.
-3. Find the SDKs the targets build for, and any argument the project's builds always pass, such as `-clonedSourcePackagesDirPath`.
-4. Record the baseline, somewhere git ignores:
+1. List the configurations: `xcodebuild -list -json -project <project>`.
+2. Find the SDKs the targets build for, and any argument the project's builds always pass, such as `-clonedSourcePackagesDirPath`.
+3. Record the baseline, somewhere git ignores:
 
    ```sh
    build-settings-police snapshot <project> --output <ignored>/baseline.json \
@@ -38,7 +54,7 @@ An xcconfig inside one is copied into the target's product, and `verify` can't s
      --xcodebuild-argument -clonedSourcePackagesDirPath --xcodebuild-argument <dir>
    ```
 
-5. Run `verify` against it once (below) and confirm it reports a match.
+4. Run `verify` against it once (below) and confirm it reports a match.
    Optionally change one setting, confirm `verify` fails, and revert.
 
 Never re-take the baseline mid-migration: every step is checked against the original.
