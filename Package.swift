@@ -21,6 +21,7 @@ let package = Package(
             name: "BuildSettingsPolice",
             dependencies: [
                 "BuildSettingsPoliceCore",
+                "XCConfigKit",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
