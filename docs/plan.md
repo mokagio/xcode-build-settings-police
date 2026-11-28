@@ -23,27 +23,28 @@ do not treat it as complete for this tool. See
 
 ## Design Decisions
 
-### Inheritance lives in xcconfig include chains only
+### Each level attaches its own xcconfig
 
-An `XCBuildConfiguration` has only one `baseConfigurationReference` slot, so
-multi-level inheritance has to live somewhere. We put it entirely inside the
-xcconfig files:
+Follow Xcode's own layering: project-level and target-level
+`XCBuildConfiguration` objects each point their `baseConfigurationReference`
+at an xcconfig for that level, and Xcode's native project-then-target merge
+joins them.
 
+- Each project-level `XCBuildConfiguration.baseConfigurationReference` points
+  at the project xcconfig for that configuration.
 - Each target-level `XCBuildConfiguration.baseConfigurationReference` points
   at the leaf xcconfig for that (target, configuration).
-- That leaf `#include`s its parents up the chain.
-- Project-level `XCBuildConfiguration` objects keep neither inline
-  `buildSettings` nor a `baseConfigurationReference`; their contribution
-  flows in through the target leaf's include chain.
+- `#include` chains stay within a level, for example a configuration-specific
+  file including the level's shared one. A target file never includes a
+  project file.
 
-Example chain:
+Example:
 
 ```
-pbxproj: target Debug -> Target-Debug.xcconfig
-  Target-Debug.xcconfig
-    #include "Target.xcconfig"
-      #include "Project-Debug.xcconfig"
-        #include "Project.xcconfig"
+project Debug -> Project-Debug.xcconfig
+  #include "Project.xcconfig"
+target Debug  -> Target-Debug.xcconfig
+  #include "Target.xcconfig"
 ```
 
 Include order is parent first, then local overrides:
@@ -54,31 +55,31 @@ Include order is parent first, then local overrides:
 LOCAL_SETTING = value
 ```
 
-That keeps override behavior visible in the file that owns the override.
+**Why:** Xcode's build settings editor shows each level's values in its own
+column. Attaching project settings at the project level keeps that view
+truthful, so people who read settings in Xcode see what they expect.
 
-**Rejected alternative:** attach *project* xcconfigs to the project's build
-configs and *target* xcconfigs to the target's, letting Xcode's native
-project-vs-target merge bridge the two layers. Valid, and arguably closer to
-Xcode's mental model, but it splits inheritance across two places (pbxproj
-attachments + xcconfig `#include`). Easy to double-include a file or skip a
-level silently.
+**Rejected alternative:** attach xcconfigs only at the target leaf and pull
+project settings in through `#include` chains. Reading one file would give the
+whole tool-managed inheritance picture, but Xcode's editor would show the
+project level as empty, which goes against how Xcode users read settings.
+Revisit once the tool has migrated a few real projects.
 
-**Tradeoff we are accepting:** include chains are longer and every xcconfig
-carries some boilerplate at the top. In exchange, one rule holds: reading any
-tool-managed xcconfig gives the full tool-managed inheritance picture without
-consulting the pbxproj. Xcode defaults, SDK/platform conditionals, environment
-values, and build-action context still require `xcodebuild -showBuildSettings`.
-That property is what makes this tool's future behaviour — detecting
-duplication, handling existing xcconfigs, and explaining generated files —
-tractable.
+**Tradeoff we are accepting:** inheritance is split between the project
+file's attachments and the xcconfig includes, so understanding a target's
+settings means reading both levels. `check --managed` guards the layout so
+that split stays predictable.
 
 The extractor and `check --managed` command must both enforce this invariant:
 
-- project-level `XCBuildConfiguration.baseConfigurationReference` is `nil`
+- project-level `XCBuildConfiguration.baseConfigurationReference` is the
+  project xcconfig for that configuration
 - target-level `XCBuildConfiguration.baseConfigurationReference` is the
   per-(target, configuration) leaf xcconfig
+- no target xcconfig includes a project xcconfig, so no setting is pulled in
+  twice
 
-A test must fail if either side of the invariant is violated.
+A test must fail if any part of the invariant is violated.
 
 ### Other decisions
 
@@ -122,7 +123,7 @@ A test must fail if either side of the invariant is violated.
    - Includes the default inline-settings checks.
    - Also fails if the generated-layout invariant is violated:
      - project-level `XCBuildConfiguration.baseConfigurationReference` is not
-       `nil`
+       the expected project xcconfig
      - target-level `XCBuildConfiguration.baseConfigurationReference` is not
        the expected per-(target, configuration) leaf xcconfig
    - This mode is for projects already managed by Build Settings Police.
@@ -158,9 +159,9 @@ A test must fail if either side of the invariant is violated.
 
 9. Implement `extract`
    - Generate hierarchical `.xcconfig` files.
-   - Add `#include` chains for inheritance.
-   - Attach xcconfigs only at the target-level leaf (see Design Decisions);
-     clear any `baseConfigurationReference` on project-level configs.
+   - Add `#include` chains for inheritance within a level.
+   - Attach project xcconfigs to project-level configs and leaf xcconfigs to
+     target-level configs (see Design Decisions).
    - Remove migrated inline `buildSettings`.
    - Name generated files after the target, replacing non-standard
      characters with `_`, with stable disambiguation for collisions.
@@ -186,8 +187,8 @@ A test must fail if either side of the invariant is violated.
     - Values with spaces, quotes, lists, conditionals, and `$(inherited)`.
     - Filename normalization collisions.
     - Idempotence: running extraction twice should be a no-op.
-    - Leaf-only invariant: assert project-level configs have no
-      `baseConfigurationReference` and target-level configs point at the
+    - Layout invariant: assert project-level configs point at the expected
+      project xcconfig and target-level configs point at the
       expected leaf file. This belongs to `check --managed` and protects the
       Design Decisions tradeoff from quiet regressions.
 
@@ -217,8 +218,7 @@ build-settings-police verify path/to/App.xcodeproj
 - Existing `.xcconfig` references must be handled explicitly.
 - Output must be stable and idempotent.
 - `check` must be CI-friendly from the first usable version.
-- Inheritance lives only in xcconfig `#include` chains. The pbxproj attaches
-  an xcconfig only at the target-level leaf; project-level
-  `XCBuildConfiguration` objects never carry a `baseConfigurationReference`
-  after extraction. See Design Decisions for the rationale and the
+- Each level attaches its own xcconfig: project xcconfigs at the project
+  level, per-(target, configuration) leaves at the target level, and no target
+  file includes a project file. See Design Decisions for the rationale and the
   `check --managed` mode that enforces it.
