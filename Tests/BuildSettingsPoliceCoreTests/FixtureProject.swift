@@ -44,7 +44,8 @@ struct FixtureProject {
             defaultConfigurationName: "Release"
         )
 
-        let target = PBXNativeTarget(name: name, buildConfigurationList: targetConfigList)
+        // Without a product type, xcodebuild -showBuildSettings resolves nothing for the target.
+        let target = PBXNativeTarget(name: name, buildConfigurationList: targetConfigList, productType: .commandLineTool)
 
         let project = PBXProject(
             name: name,
