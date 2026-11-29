@@ -86,6 +86,70 @@ struct SnapshotComparisonTests {
     }
 }
 
+struct SnapshotComparisonFormatterTests {
+    private func snapshot(_ settings: [String: String], target: String = "App", xcode: String = "27B52") -> BuildSettingsSnapshot {
+        BuildSettingsSnapshot(
+            xcodeBuildVersion: xcode,
+            configurations: ["Debug"],
+            sdks: [],
+            entries: [.init(target: target, configuration: "Debug", sdk: nil, settings: settings)]
+        )
+    }
+
+    private func format(baseline: BuildSettingsSnapshot, current: BuildSettingsSnapshot) -> String {
+        SnapshotComparisonFormatter().format(
+            SnapshotComparison(baseline: baseline, current: current),
+            baseline: baseline,
+            current: current
+        )
+    }
+
+    @Test func identicalSnapshotsReportAMatchWithTheEntryCount() {
+        let baseline = snapshot(["A": "1"])
+
+        #expect(format(baseline: baseline, current: baseline) == """
+        Build settings match the baseline (1 target, configuration and SDK combinations).
+
+        """)
+    }
+
+    @Test func listsEveryKindOfSettingDifference() {
+        let output = format(
+            baseline: snapshot(["CHANGED": "1", "REMOVED": "x"]),
+            current: snapshot(["CHANGED": "2", "ADDED": "y"])
+        )
+
+        #expect(output == """
+        Build settings differ from the baseline (3 differences):
+          [App | Debug | default] ADDED added: y
+          [App | Debug | default] CHANGED
+            baseline: 1
+            current:  2
+          [App | Debug | default] REMOVED removed (was: x)
+
+        """)
+    }
+
+    @Test func listsMissingAndUnexpectedEntries() {
+        let output = format(baseline: snapshot([:], target: "Old"), current: snapshot([:], target: "New"))
+
+        #expect(output == """
+        Build settings differ from the baseline (2 differences):
+          [Old | Debug | default] missing from this run
+          [New | Debug | default] not in the baseline
+
+        """)
+    }
+
+    @Test func warnsFirstWhenXcodeChanged() {
+        let output = format(baseline: snapshot(["A": "1"], xcode: "27A1"), current: snapshot(["A": "1"], xcode: "27B52"))
+
+        #expect(output.hasPrefix(
+            "warning: baseline was captured with Xcode build 27A1, this run uses 27B52; differences may come from Xcode, not the project.\nBuild settings match"
+        ))
+    }
+}
+
 struct BuildSettingsCapturerTests {
     private final class FakeRunner: XcodebuildRunning, @unchecked Sendable {
         var calls: [[String]] = []
