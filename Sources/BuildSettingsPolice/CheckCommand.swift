@@ -29,19 +29,16 @@ struct CheckCommand: ParsableCommand {
     var verbose: Bool = false
 
     func validate() throws {
-        let hasInclude = project == true || !targets.isEmpty
-        let hasExclude = project == false || !excludedTargets.isEmpty
-        if all && (hasInclude || hasExclude) {
-            throw ValidationError("--all is mutually exclusive with --project/--no-project and --target/--no-target.")
-        }
-        if hasInclude && hasExclude {
-            throw ValidationError("Include flags (--project, --target) cannot be combined with exclude flags (--no-project, --no-target).")
+        do {
+            _ = try selection()
+        } catch let error as ScopeSelectionFlagsError {
+            throw ValidationError(error.description)
         }
     }
 
     func run() throws {
         let loadedProject = try XcodeProjectLoader().load(projectPath: projectPath)
-        let selection = buildSelection()
+        let selection = try selection()
         try selection.validate(against: loadedProject)
         let report = InlineSettingsChecker().check(loadedProject).filtered(by: selection)
         let output = try CheckReportFormatter().format(report, as: format, verbose: verbose)
@@ -51,14 +48,8 @@ struct CheckCommand: ParsableCommand {
         }
     }
 
-    private func buildSelection() -> ScopeSelection {
-        if project == true || !targets.isEmpty {
-            return .include(project: project == true, targets: Set(targets))
-        }
-        if project == false || !excludedTargets.isEmpty {
-            return .exclude(project: project == false, targets: Set(excludedTargets))
-        }
-        return .all
+    private func selection() throws -> ScopeSelection {
+        try ScopeSelection(all: all, project: project, targets: targets, excludedTargets: excludedTargets)
     }
 }
 

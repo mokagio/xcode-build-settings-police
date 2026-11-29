@@ -63,6 +63,43 @@ struct ScopeSelectionTests {
         }
     }
 
+    @Test func noScopeFlagsSelectAll() throws {
+        #expect(try ScopeSelection(all: false, project: nil, targets: [], excludedTargets: []) == .all)
+        #expect(try ScopeSelection(all: true, project: nil, targets: [], excludedTargets: []) == .all)
+    }
+
+    @Test func includeFlagsSelectInclude() throws {
+        #expect(try ScopeSelection(all: false, project: true, targets: [], excludedTargets: [])
+            == .include(project: true, targets: []))
+        #expect(try ScopeSelection(all: false, project: nil, targets: ["App", "App"], excludedTargets: [])
+            == .include(project: false, targets: ["App"]))
+    }
+
+    @Test func excludeFlagsSelectExclude() throws {
+        #expect(try ScopeSelection(all: false, project: false, targets: [], excludedTargets: [])
+            == .exclude(project: true, targets: []))
+        #expect(try ScopeSelection(all: false, project: nil, targets: [], excludedTargets: ["Tests"])
+            == .exclude(project: false, targets: ["Tests"]))
+    }
+
+    @Test func allCannotBeCombinedWithScopeFlags() {
+        #expect(throws: ScopeSelectionFlagsError.allCombinedWithScope) {
+            try ScopeSelection(all: true, project: false, targets: [], excludedTargets: [])
+        }
+        #expect(throws: ScopeSelectionFlagsError.allCombinedWithScope) {
+            try ScopeSelection(all: true, project: nil, targets: ["App"], excludedTargets: [])
+        }
+    }
+
+    @Test func includeCannotBeCombinedWithExclude() {
+        #expect(throws: ScopeSelectionFlagsError.includeCombinedWithExclude) {
+            try ScopeSelection(all: false, project: true, targets: [], excludedTargets: ["App"])
+        }
+        #expect(throws: ScopeSelectionFlagsError.includeCombinedWithExclude) {
+            try ScopeSelection(all: false, project: false, targets: ["App"], excludedTargets: [])
+        }
+    }
+
     @Test func filteredReportDropsViolationsOutsideSelection() {
         let report = CheckReport(violations: [
             InlineSettingViolation(scope: .project, configurationName: "Debug", settingKeys: ["A"]),
