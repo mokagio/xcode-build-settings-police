@@ -95,17 +95,11 @@ public struct LeafExtractionPlanner: Sendable {
 }
 
 func relativePath(from base: URL, to target: URL) -> String {
-    let baseComponents = canonicalComponents(of: base)
-    let targetComponents = canonicalComponents(of: target)
+    relativePath(from: canonicalComponents(of: base), to: canonicalComponents(of: target))
+}
 
-    var commonPrefix = 0
-    while commonPrefix < baseComponents.count
-        && commonPrefix < targetComponents.count
-        && baseComponents[commonPrefix] == targetComponents[commonPrefix]
-    {
-        commonPrefix += 1
-    }
-
+func relativePath(from baseComponents: [String], to targetComponents: [String]) -> String {
+    let commonPrefix = zip(baseComponents, targetComponents).prefix { $0 == $1 }.count
     let upLevels = baseComponents.count - commonPrefix
     let downComponents = Array(targetComponents.suffix(from: commonPrefix))
     let parts = Array(repeating: "..", count: upLevels) + downComponents
