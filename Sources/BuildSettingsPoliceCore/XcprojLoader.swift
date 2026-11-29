@@ -65,8 +65,8 @@ public struct XcprojLoader: Sendable {
         BuildConfigurationSnapshot(
             name: configuration,
             inlineSettings: settings.filter { key, _ in
-                guard let condition = configurationCondition(in: key) else { return true }
-                return condition == configuration
+                guard let condition = ConfigurationCondition(in: key) else { return true }
+                return condition.configuration == configuration
             },
             baseConfigurationPath: base
         )
@@ -104,11 +104,5 @@ public struct XcprojLoader: Sendable {
             }
         }
         return result
-    }
-
-    private func configurationCondition(in key: String) -> String? {
-        guard let start = key.firstRange(of: "[config=") else { return nil }
-        guard let end = key[start.upperBound...].firstIndex(of: "]") else { return nil }
-        return String(key[start.upperBound..<end])
     }
 }

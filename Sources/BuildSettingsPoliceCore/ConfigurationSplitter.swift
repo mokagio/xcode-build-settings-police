@@ -44,7 +44,7 @@ public struct ConfigurationSplitter {
         var shared: [String: XCConfigFile.Value] = [:]
         var perConfiguration: [String: [String: XCConfigFile.Value]] = [:]
         for (key, value) in settings {
-            guard let condition = configurationCondition(in: key) else {
+            guard let condition = ConfigurationCondition(in: key) else {
                 shared[key] = value
                 continue
             }
@@ -65,15 +65,5 @@ public struct ConfigurationSplitter {
                 )
             }
         )
-    }
-
-    /// `KEY[config=Debug][sdk=iphoneos*]` → (`Debug`, `KEY[sdk=iphoneos*]`).
-    private func configurationCondition(in key: String) -> (configuration: String, unconditionedKey: String)? {
-        guard let start = key.firstRange(of: "[config=") else { return nil }
-        guard let end = key[start.upperBound...].firstIndex(of: "]") else { return nil }
-        let configuration = String(key[start.upperBound..<end])
-        var unconditioned = key
-        unconditioned.removeSubrange(start.lowerBound...end)
-        return (configuration, unconditioned)
     }
 }
