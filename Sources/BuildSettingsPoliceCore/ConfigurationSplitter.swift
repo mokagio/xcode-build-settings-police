@@ -18,16 +18,16 @@ public enum ConfigurationSplitError: Error, Equatable, CustomStringConvertible {
 /// lists exactly the keys it listed for the inline block.
 public struct ConfigurationSplitter {
     public struct Output: Equatable {
-        public var sharedFilename: String
-        public var shared: XCConfigFile
+        public let sharedFilename: String
+        public let shared: XCConfigFile
         /// In the order the configurations were given.
-        public var configurations: [ConfigurationFile]
+        public let configurations: [ConfigurationFile]
     }
 
     public struct ConfigurationFile: Equatable {
-        public var name: String
-        public var filename: String
-        public var file: XCConfigFile
+        public let name: String
+        public let filename: String
+        public let file: XCConfigFile
     }
 
     public init() {}

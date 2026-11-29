@@ -1,11 +1,11 @@
 /// Effective build settings, as `xcodebuild -showBuildSettings` resolves them,
 /// for every (target, configuration, SDK) of a project.
 public struct BuildSettingsSnapshot: Codable, Equatable {
-    public var xcodeBuildVersion: String
-    public var configurations: [String]
+    public let xcodeBuildVersion: String
+    public let configurations: [String]
     /// Empty means each target's default SDK.
-    public var sdks: [String]
-    public var entries: [Entry]
+    public let sdks: [String]
+    public let entries: [Entry]
 
     public init(xcodeBuildVersion: String, configurations: [String], sdks: [String], entries: [Entry]) {
         self.xcodeBuildVersion = xcodeBuildVersion
@@ -15,10 +15,10 @@ public struct BuildSettingsSnapshot: Codable, Equatable {
     }
 
     public struct Entry: Codable, Equatable {
-        public var target: String
-        public var configuration: String
-        public var sdk: String?
-        public var settings: [String: String]
+        public let target: String
+        public let configuration: String
+        public let sdk: String?
+        public let settings: [String: String]
 
         public init(target: String, configuration: String, sdk: String?, settings: [String: String]) {
             self.target = target
